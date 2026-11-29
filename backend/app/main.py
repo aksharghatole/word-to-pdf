@@ -6,9 +6,20 @@ from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
 from .config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR
 from .converter import ConversionError, convert_to_pdf
+
+
+def _cleanup_conversion_output(pdf_path: Path) -> None:
+    """Remove the generated PDF and its now-empty per-conversion directory."""
+    pdf_path.unlink(missing_ok=True)
+    try:
+        pdf_path.parent.rmdir()
+    except OSError:
+        pass
+
 
 app = FastAPI(
     title="Word to PDF",
@@ -65,6 +76,7 @@ async def convert(file: UploadFile = File(...)) -> FileResponse:
         pdf_path,
         media_type="application/pdf",
         filename=download_name,
+        background=BackgroundTask(_cleanup_conversion_output, pdf_path),
     )
 
 

@@ -11,6 +11,7 @@ from starlette.background import BackgroundTask
 from .config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR
 from .converter import ConversionError, convert_to_pdf
 
+
 def _cleanup_conversion_output(pdf_path: Path) -> None:
     """Remove the generated PDF and its now-empty per-conversion directory."""
     pdf_path.unlink(missing_ok=True)

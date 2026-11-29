@@ -63,6 +63,16 @@ async def test_convert_rejects_bad_extension(client: AsyncClient) -> None:
     assert "Unsupported file type" in res.json()["detail"]
 
 
+async def test_convert_rejects_oversized_file(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.main.MAX_FILE_SIZE", 10)
+    res = await client.post(
+        "/api/convert",
+        files={"file": ("large.docx", b"x" * 11, "application/octet-stream")},
+    )
+    assert res.status_code == 413
+    assert "File too large" in res.json()["detail"]
+
+
 async def test_convert_rejects_empty_file(client: AsyncClient) -> None:
     res = await client.post(
         "/api/convert",

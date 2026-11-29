@@ -75,6 +75,29 @@ async def test_convert_rejects_oversized_file(
     assert "File too large" in res.json()["detail"]
 
 
+async def test_convert_cleans_generated_pdf_after_response(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    job_dir = tmp_path / "conversion"
+    job_dir.mkdir()
+    pdf_path = job_dir / "result.pdf"
+    pdf_path.write_bytes(b"%PDF-test")
+
+    async def fake_convert(_input_path: Path) -> Path:
+        return pdf_path
+
+    monkeypatch.setattr("app.main.convert_to_pdf", fake_convert)
+    res = await client.post(
+        "/api/convert",
+        files={"file": ("example.docx", b"document", "application/octet-stream")},
+    )
+
+    assert res.status_code == 200
+    assert res.content == b"%PDF-test"
+    assert not pdf_path.exists()
+    assert not job_dir.exists()
+
+
 async def test_convert_rejects_empty_file(client: AsyncClient) -> None:
     res = await client.post(
         "/api/convert",

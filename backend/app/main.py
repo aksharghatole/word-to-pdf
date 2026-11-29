@@ -39,7 +39,8 @@ async def convert(file: UploadFile = File(...)) -> FileResponse:
             ),
         )
 
-    contents = await file.read()
+    # Read only one byte beyond the limit so oversized uploads cannot fill memory.
+    contents = await file.read(MAX_FILE_SIZE + 1)
     if len(contents) > MAX_FILE_SIZE:
         raise HTTPException(
             status_code=413,

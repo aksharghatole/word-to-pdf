@@ -63,7 +63,9 @@ async def test_convert_rejects_bad_extension(client: AsyncClient) -> None:
     assert "Unsupported file type" in res.json()["detail"]
 
 
-async def test_convert_rejects_oversized_file(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_convert_rejects_oversized_file(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr("app.main.MAX_FILE_SIZE", 10)
     res = await client.post(
         "/api/convert",

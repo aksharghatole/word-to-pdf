@@ -44,3 +44,12 @@ jobs:
         run: python -m pytest -v
         env:
           HOME: /tmp
+      - name: Build and verify non-root container
+        run: |
+          docker build -f backend/Dockerfile -t word-to-pdf:ci .
+          docker run --rm --entrypoint sh word-to-pdf:ci -c '
+            test "$(id -u)" = "10001" &&
+            touch /app/uploads/.ci-write /app/outputs/.ci-write &&
+            rm /app/uploads/.ci-write /app/outputs/.ci-write &&
+            ! touch /root/.ci-write
+          '

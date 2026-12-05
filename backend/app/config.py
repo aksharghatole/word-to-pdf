@@ -20,8 +20,12 @@ ALLOWED_EXTENSIONS = {".docx", ".doc", ".odt", ".rtf", ".txt"}
 # Keep memory-heavy LibreOffice workers bounded. The ingress proxy should also
 # enforce request-body limits before forwarding uploads to this application.
 MAX_CONCURRENT_CONVERSIONS = int(os.getenv("MAX_CONCURRENT_CONVERSIONS", "2"))
-CONVERSION_QUEUE_WAIT_SECONDS = float(os.getenv("CONVERSION_QUEUE_WAIT_SECONDS", "0.1"))
+CONVERSION_QUEUE_WAIT_SECONDS = float(
+    os.getenv("CONVERSION_QUEUE_WAIT_SECONDS", "0.1")
+)
 if MAX_CONCURRENT_CONVERSIONS < 1:
     raise ValueError("MAX_CONCURRENT_CONVERSIONS must be at least 1")
 if not math.isfinite(CONVERSION_QUEUE_WAIT_SECONDS) or CONVERSION_QUEUE_WAIT_SECONDS < 0:
-    raise ValueError("CONVERSION_QUEUE_WAIT_SECONDS must be a finite non-negative number")
+    raise ValueError(
+        "CONVERSION_QUEUE_WAIT_SECONDS must be a finite non-negative number"
+    )

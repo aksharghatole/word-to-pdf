@@ -131,9 +131,7 @@ async def test_convert_hides_converter_diagnostics_from_client(
 async def test_convert_rejects_requests_when_worker_capacity_is_full(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "app.main._conversion_slots", asyncio.Semaphore(0)
-    )
+    monkeypatch.setattr("app.main._conversion_slots", asyncio.Semaphore(0))
     res = await client.post(
         "/api/convert",
         files={"file": ("queued.docx", b"document", "application/octet-stream")},

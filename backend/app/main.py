@@ -9,7 +9,13 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from .config import (\n    ALLOWED_EXTENSIONS,\n    CONVERSION_QUEUE_WAIT_SECONDS,\n    MAX_CONCURRENT_CONVERSIONS,\n    MAX_FILE_SIZE,\n    UPLOAD_DIR,\n)
+from .config import (
+    ALLOWED_EXTENSIONS,
+    CONVERSION_QUEUE_WAIT_SECONDS,
+    MAX_CONCURRENT_CONVERSIONS,
+    MAX_FILE_SIZE,
+    UPLOAD_DIR,
+)
 from .converter import ConversionError, convert_to_pdf
 
 _conversion_slots = asyncio.Semaphore(MAX_CONCURRENT_CONVERSIONS)

@@ -125,3 +125,16 @@ async def test_convert_hides_converter_diagnostics_from_client(
     assert res.json()["detail"] == "Conversion failed. Please try again."
     assert "/tmp/job-123" not in res.text
     assert "document text leaked" not in res.text
+
+
+async def test_convert_rejects_requests_when_worker_capacity_is_full(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.main._conversion_slots", __import__("asyncio").Semaphore(0))
+    res = await client.post(
+        "/api/convert",
+        files={"file": ("queued.docx", b"document", "application/octet-stream")},
+    )
+    assert res.status_code == 503
+    assert res.headers["retry-after"] == "1"
+    assert res.json()["detail"] == "Converter is busy. Please retry shortly."

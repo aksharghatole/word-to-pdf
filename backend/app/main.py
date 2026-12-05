@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import asyncio
 import uuid
 from pathlib import Path
 
@@ -8,8 +9,10 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from .config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR
+from .config import (\n    ALLOWED_EXTENSIONS,\n    CONVERSION_QUEUE_WAIT_SECONDS,\n    MAX_CONCURRENT_CONVERSIONS,\n    MAX_FILE_SIZE,\n    UPLOAD_DIR,\n)
 from .converter import ConversionError, convert_to_pdf
+
+_conversion_slots = asyncio.Semaphore(MAX_CONCURRENT_CONVERSIONS)
 
 
 def _cleanup_conversion_output(pdf_path: Path) -> None:
@@ -50,37 +53,56 @@ async def convert(file: UploadFile = File(...)) -> FileResponse:
             ),
         )
 
-    # Read only one byte beyond the limit so oversized uploads cannot fill memory.
-    contents = await file.read(MAX_FILE_SIZE + 1)
-    if len(contents) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=413,
-            detail=f"File too large. Max {MAX_FILE_SIZE // (1024 * 1024)} MB.",
-        )
-    if not contents:
-        raise HTTPException(status_code=400, detail="File is empty.")
-
-    upload_id = uuid.uuid4().hex
-    input_path = UPLOAD_DIR / f"{upload_id}{ext}"
-    input_path.write_bytes(contents)
-
+    # Reject excess work before reading/spooling the uploaded body. The short
+    # bounded wait avoids an unbounded queue of requests behind LibreOffice.
     try:
-        pdf_path = await convert_to_pdf(input_path)
-    except ConversionError as exc:
-        # Converter diagnostics can contain private paths or document-derived text.
+        await asyncio.wait_for(
+            _conversion_slots.acquire(), timeout=CONVERSION_QUEUE_WAIT_SECONDS
+        )
+    except asyncio.TimeoutError as exc:
         raise HTTPException(
-            status_code=500, detail="Conversion failed. Please try again."
+            status_code=503,
+            detail="Converter is busy. Please retry shortly.",
+            headers={"Retry-After": "1"},
         ) from exc
-    finally:
-        input_path.unlink(missing_ok=True)
 
-    download_name = Path(file.filename).with_suffix(".pdf").name
-    return FileResponse(
-        pdf_path,
-        media_type="application/pdf",
-        filename=download_name,
-        background=BackgroundTask(_cleanup_conversion_output, pdf_path),
-    )
+    input_path: Path | None = None
+    try:
+        # Read only one byte beyond the limit so oversized uploads cannot fill memory.
+        contents = await file.read(MAX_FILE_SIZE + 1)
+        if len(contents) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File too large. Max {MAX_FILE_SIZE // (1024 * 1024)} MB.",
+            )
+        if not contents:
+            raise HTTPException(status_code=400, detail="File is empty.")
+
+        upload_id = uuid.uuid4().hex
+        input_path = UPLOAD_DIR / f"{upload_id}{ext}"
+        input_path.write_bytes(contents)
+
+        try:
+            pdf_path = await convert_to_pdf(input_path)
+        except ConversionError as exc:
+            # Converter diagnostics can contain private paths or document-derived text.
+            raise HTTPException(
+                status_code=500, detail="Conversion failed. Please try again."
+            ) from exc
+        finally:
+            input_path.unlink(missing_ok=True)
+
+        download_name = Path(file.filename).with_suffix(".pdf").name
+        return FileResponse(
+            pdf_path,
+            media_type="application/pdf",
+            filename=download_name,
+            background=BackgroundTask(_cleanup_conversion_output, pdf_path),
+        )
+    finally:
+        if input_path is not None:
+            input_path.unlink(missing_ok=True)
+        _conversion_slots.release()
 
 
 # ---- Frontend --------------------------------------------------------------

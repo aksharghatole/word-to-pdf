@@ -25,7 +25,10 @@ CONVERSION_QUEUE_WAIT_SECONDS = float(
 )
 if MAX_CONCURRENT_CONVERSIONS < 1:
     raise ValueError("MAX_CONCURRENT_CONVERSIONS must be at least 1")
-if not math.isfinite(CONVERSION_QUEUE_WAIT_SECONDS) or CONVERSION_QUEUE_WAIT_SECONDS < 0:
+if (
+    not math.isfinite(CONVERSION_QUEUE_WAIT_SECONDS)
+    or CONVERSION_QUEUE_WAIT_SECONDS < 0
+):
     raise ValueError(
         "CONVERSION_QUEUE_WAIT_SECONDS must be a finite non-negative number"
     )

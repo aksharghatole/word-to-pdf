@@ -105,3 +105,23 @@ async def test_convert_rejects_empty_file(client: AsyncClient) -> None:
     )
     assert res.status_code == 400
     assert "empty" in res.json()["detail"].lower()
+
+
+async def test_convert_hides_converter_diagnostics_from_client(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.converter import ConversionError
+
+    async def fail_conversion(_input_path: Path) -> Path:
+        raise ConversionError("private path /tmp/job-123; document text leaked")
+
+    monkeypatch.setattr("app.main.convert_to_pdf", fail_conversion)
+    res = await client.post(
+        "/api/convert",
+        files={"file": ("example.docx", b"document", "application/octet-stream")},
+    )
+
+    assert res.status_code == 500
+    assert res.json()["detail"] == "Conversion failed. Please try again."
+    assert "/tmp/job-123" not in res.text
+    assert "document text leaked" not in res.text

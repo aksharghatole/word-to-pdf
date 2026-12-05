@@ -67,7 +67,10 @@ async def convert(file: UploadFile = File(...)) -> FileResponse:
     try:
         pdf_path = await convert_to_pdf(input_path)
     except ConversionError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        # Converter diagnostics can contain private paths or document-derived text.
+        raise HTTPException(
+            status_code=500, detail="Conversion failed. Please try again."
+        ) from exc
     finally:
         input_path.unlink(missing_ok=True)
 

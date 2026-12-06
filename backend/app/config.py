@@ -1,5 +1,7 @@
 """Application configuration and constants."""
 
+import math
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -14,3 +16,17 @@ MAX_FILE_SIZE = 20 * 1024 * 1024
 
 # Formats LibreOffice can convert to PDF.
 ALLOWED_EXTENSIONS = {".docx", ".doc", ".odt", ".rtf", ".txt"}
+
+# Keep memory-heavy LibreOffice workers bounded. The ingress proxy should also
+# enforce request-body limits before forwarding uploads to this application.
+MAX_CONCURRENT_CONVERSIONS = int(os.getenv("MAX_CONCURRENT_CONVERSIONS", "2"))
+CONVERSION_QUEUE_WAIT_SECONDS = float(os.getenv("CONVERSION_QUEUE_WAIT_SECONDS", "0.1"))
+if MAX_CONCURRENT_CONVERSIONS < 1:
+    raise ValueError("MAX_CONCURRENT_CONVERSIONS must be at least 1")
+if (
+    not math.isfinite(CONVERSION_QUEUE_WAIT_SECONDS)
+    or CONVERSION_QUEUE_WAIT_SECONDS < 0
+):
+    raise ValueError(
+        "CONVERSION_QUEUE_WAIT_SECONDS must be a finite non-negative number"
+    )

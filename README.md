@@ -45,7 +45,6 @@ Open **http://localhost:8000**.
 python -m pytest -v
 ```
 
-### Lint
 ## Capacity and untrusted documents
 
 The API currently accepts files up to 20 MB. Each application process allows

@@ -2,6 +2,7 @@
 
 import shutil
 import asyncio
+import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -56,6 +57,33 @@ async def test_convert_missing_file_raises(tmp_path: Path) -> None:
     with pytest.raises(ConversionError):
         await convert_to_pdf(tmp_path / "does-not-exist.docx", output_dir=tmp_path)
 
+
+@pytest.mark.asyncio
+async def test_failed_conversion_discards_converter_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class FailedProcess:
+        pid = 12345
+        returncode = 1
+
+        async def communicate(self) -> tuple[None, None]:
+            return None, None
+
+    process = FailedProcess()
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    create_process = AsyncMock(return_value=process)
+    monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", create_process)
+    source = tmp_path / "private-name.docx"
+    source.write_bytes(b"test")
+
+    with pytest.raises(ConversionError, match="could not convert") as error:
+        await convert_to_pdf(source, output_dir=tmp_path / "outputs")
+
+    assert "private-name" not in str(error.value)
+    kwargs = create_process.await_args.kwargs
+    assert kwargs["stdout"] == subprocess.DEVNULL
+    assert kwargs["stderr"] == subprocess.DEVNULL
+    assert list((tmp_path / "outputs").iterdir()) == []
 
 @pytest.mark.asyncio
 async def test_hung_conversion_is_terminated_and_job_files_are_removed(

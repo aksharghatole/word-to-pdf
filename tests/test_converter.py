@@ -1,4 +1,4 @@
-""""Tests for the LibreOffice conversion service."""
+"""Tests for the LibreOffice conversion service."""
 
 import shutil
 import asyncio

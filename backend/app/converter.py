@@ -84,12 +84,12 @@ async def convert_to_pdf(
     try:
         proc = await asyncio.create_subprocess_exec(
             *cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             start_new_session=process_group,
         )
         try:
-            _, stderr = await asyncio.wait_for(
+            await asyncio.wait_for(
                 proc.communicate(), timeout=CONVERSION_TIMEOUT_SECONDS
             )
         except asyncio.TimeoutError as exc:
@@ -102,10 +102,8 @@ async def convert_to_pdf(
             raise
 
         if proc.returncode != 0:
-            raise ConversionError(
-                f"LibreOffice exited with status {proc.returncode}: "
-                f"{stderr.decode(errors='ignore').strip()[:1000]}"
-            )
+            # Do not buffer or expose document-derived converter diagnostics.
+            raise ConversionError("LibreOffice could not convert the document.")
 
         pdfs = list(job_dir.glob("*.pdf"))
         if not pdfs:

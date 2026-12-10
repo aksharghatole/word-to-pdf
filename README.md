@@ -45,6 +45,22 @@ Open **http://localhost:8000**.
 python -m pytest -v
 ```
 
+## Capacity and untrusted documents
+
+The API currently accepts files up to 20 MB. Each application process allows
+two active LibreOffice conversions by default, waits up to 0.1 seconds for a
+slot, and terminates a conversion after 120 seconds. These limits are
+process-local: adding application workers or replicas multiplies the total
+conversion capacity. Set `MAX_CONCURRENT_CONVERSIONS` and
+`CONVERSION_QUEUE_WAIT_SECONDS` deliberately, and enforce a request-body limit
+slightly above 20 MB at the reverse proxy to account for multipart overhead.
+
+LibreOffice headless mode is not a security sandbox. For deployments that
+accept untrusted documents, isolate the service, cap CPU/memory/temp-disk use,
+and restrict outbound network access at the container or host boundary. The
+hosted demo processes uploads on its server; use a self-hosted deployment for
+documents that must remain under your control.
+
 ### Lint
 
 ```bash

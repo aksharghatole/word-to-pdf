@@ -1,4 +1,4 @@
-"""Tests for the LibreOffice conversion service."""
+""""Tests for the LibreOffice conversion service."""
 
 import shutil
 import asyncio
@@ -84,6 +84,7 @@ async def test_failed_conversion_discards_converter_output(
     assert kwargs["stdout"] == subprocess.DEVNULL
     assert kwargs["stderr"] == subprocess.DEVNULL
     assert list((tmp_path / "outputs").iterdir()) == []
+
 
 @pytest.mark.asyncio
 async def test_hung_conversion_is_terminated_and_job_files_are_removed(

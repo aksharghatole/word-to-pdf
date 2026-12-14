@@ -64,8 +64,8 @@ async def convert_to_pdf(
         raise ConversionError(f"Input file not found: {input_path}")
 
     job_id = uuid.uuid4().hex
-    job_dir = output_dir / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
+    job_dir = output_dir.resolve() / job_id
+    job_dir.mkdir(parents=True, mode=0o700, exist_ok=False)
     process_group = os.name == "posix"
 
     cmd = [
@@ -109,6 +109,11 @@ async def convert_to_pdf(
         if not pdfs:
             raise ConversionError("Conversion produced no PDF output.")
 
+        # LibreOffice has exited; its private profile is no longer needed.
+        # Keep only the PDF for the response's post-download cleanup.
+        profile = job_dir / "profile"
+        if profile.exists():
+            shutil.rmtree(profile)
         return pdfs[0]
     except BaseException:
         if proc is not None and proc.returncode is None:

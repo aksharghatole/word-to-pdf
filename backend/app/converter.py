@@ -110,7 +110,7 @@ async def convert_to_pdf(
             raise ConversionError("Conversion produced no PDF output.")
 
         # A successful exit does not guarantee a usable output file.
-        if len(pdfs) != 1 or not pdfs[0].is_file():
+        if len(pdfs) != 1 or pdfs[0].is_symlink() or not pdfs[0].is_file():
             raise ConversionError("Conversion produced invalid PDF output.")
         with pdfs[0].open("rb") as result:
             if result.read(5) != b"%PDF-":

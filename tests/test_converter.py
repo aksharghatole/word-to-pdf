@@ -211,3 +211,35 @@ async def test_ambiguous_output_is_rejected_and_cleaned(
         await convert_to_pdf(source, output_dir=tmp_path / "outputs")
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
+
+
+@pytest.mark.asyncio
+async def test_symlink_output_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "input.docx"
+    source.write_bytes(b"synthetic")
+    external = tmp_path / "external.pdf"
+    external.write_bytes(b"%PDF-1.4")
+
+    async def launch(*args, **kwargs):
+        job_dir = Path(args[args.index("--outdir") + 1])
+        try:
+            (job_dir / "input.pdf").symlink_to(external)
+        except OSError:
+            pytest.skip("Symbolic links unavailable")
+
+        class Process:
+            returncode = 0
+
+            async def communicate(self):
+                return None, None
+
+        return Process()
+
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", launch)
+    with pytest.raises(ConversionError, match="invalid PDF output"):
+        await convert_to_pdf(source, output_dir=tmp_path / "outputs")
+    assert list((tmp_path / "outputs").iterdir()) == []
+    assert external.read_bytes() == b"%PDF-1.4"

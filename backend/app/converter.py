@@ -63,6 +63,9 @@ async def convert_to_pdf(
     if not input_path.exists():
         raise ConversionError(f"Input file not found: {input_path}")
 
+    if not input_path.is_file():
+        raise ConversionError("Input must be a regular file.")
+
     job_id = uuid.uuid4().hex
     job_dir = output_dir.resolve() / job_id
     job_dir.mkdir(parents=True, mode=0o700, exist_ok=False)

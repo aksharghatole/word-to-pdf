@@ -179,3 +179,35 @@ async def test_invalid_output_is_rejected_and_cleaned(
         await convert_to_pdf(source, output_dir=tmp_path / "outputs")
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
+
+
+@pytest.mark.parametrize("directory", [False, True])
+@pytest.mark.asyncio
+async def test_ambiguous_output_is_rejected_and_cleaned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, directory
+) -> None:
+    source = tmp_path / "input.docx"
+    source.write_bytes(b"synthetic")
+
+    async def launch(*args, **kwargs):
+        job_dir = Path(args[args.index("--outdir") + 1])
+        if directory:
+            (job_dir / "input.pdf").mkdir()
+        else:
+            (job_dir / "input.pdf").write_bytes(b"%PDF-1.4")
+            (job_dir / "extra.pdf").write_bytes(b"%PDF-1.4")
+
+        class Process:
+            returncode = 0
+
+            async def communicate(self):
+                return None, None
+
+        return Process()
+
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", launch)
+    with pytest.raises(ConversionError, match="PDF output"):
+        await convert_to_pdf(source, output_dir=tmp_path / "outputs")
+    assert list((tmp_path / "outputs").iterdir()) == []
+    assert source.read_bytes() == b"synthetic"

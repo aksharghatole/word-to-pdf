@@ -77,7 +77,7 @@ async def convert_to_pdf(
         "pdf",
         "--outdir",
         str(job_dir),
-        str(input_path),
+        str(input_path.resolve()),
     ]
 
     proc = None

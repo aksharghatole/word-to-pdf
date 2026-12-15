@@ -109,6 +109,13 @@ async def convert_to_pdf(
         if not pdfs:
             raise ConversionError("Conversion produced no PDF output.")
 
+        # A successful exit does not guarantee a usable output file.
+        if len(pdfs) != 1 or not pdfs[0].is_file():
+            raise ConversionError("Conversion produced invalid PDF output.")
+        with pdfs[0].open("rb") as result:
+            if result.read(5) != b"%PDF-":
+                raise ConversionError("Conversion produced invalid PDF output.")
+
         # LibreOffice has exited; its private profile is no longer needed.
         # Keep only the PDF for the response's post-download cleanup.
         profile = job_dir / "profile"

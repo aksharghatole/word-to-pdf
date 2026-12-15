@@ -164,10 +164,13 @@ async def test_invalid_output_is_rejected_and_cleaned(
         job_dir = Path(args[args.index("--outdir") + 1])
         if payload is not None:
             (job_dir / "input.pdf").write_bytes(payload)
-        return type("Process", (), {
-            "returncode": 0,
-            "communicate": AsyncMock(return_value=(None, None)),
-        })()
+        class Process:
+            returncode = 0
+
+            async def communicate(self):
+                return None, None
+
+        return Process()
 
     monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
     monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", launch)

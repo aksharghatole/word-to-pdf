@@ -150,3 +150,28 @@ async def test_success_removes_private_profile(
 
     assert list(pdf.parent.iterdir()) == [pdf]
     assert source.read_bytes() == b"synthetic"
+
+
+@pytest.mark.parametrize("payload", [b"", b"not a PDF", None])
+@pytest.mark.asyncio
+async def test_invalid_output_is_rejected_and_cleaned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload
+) -> None:
+    source = tmp_path / "input.docx"
+    source.write_bytes(b"synthetic")
+
+    async def launch(*args, **kwargs):
+        job_dir = Path(args[args.index("--outdir") + 1])
+        if payload is not None:
+            (job_dir / "input.pdf").write_bytes(payload)
+        return type("Process", (), {
+            "returncode": 0,
+            "communicate": AsyncMock(return_value=(None, None)),
+        })()
+
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", launch)
+    with pytest.raises(ConversionError, match="PDF output"):
+        await convert_to_pdf(source, output_dir=tmp_path / "outputs")
+    assert list((tmp_path / "outputs").iterdir()) == []
+    assert source.read_bytes() == b"synthetic"

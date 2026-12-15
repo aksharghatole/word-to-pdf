@@ -1,7 +1,7 @@
 """Tests for the LibreOffice conversion service."""
 
-import shutil
 import asyncio
+import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock
 import pytest
 from docx import Document
 
-from app.converter import ConversionError, convert_to_pdf
 from app import converter
+from app.converter import ConversionError, convert_to_pdf
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -120,3 +120,62 @@ async def test_hung_conversion_is_terminated_and_job_files_are_removed(
 
     assert list((tmp_path / "outputs").iterdir()) == []
     converter.asyncio.create_subprocess_exec.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_success_removes_private_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "input.docx"
+    source.write_bytes(b"synthetic")
+
+    async def launch(*args, **kwargs):
+        job_dir = Path(args[args.index("--outdir") + 1])
+        profile = job_dir / "profile"
+        profile.mkdir()
+        (profile / "settings.xml").write_text("synthetic profile")
+        (job_dir / "input.pdf").write_bytes(b"%PDF-1.4")
+
+        class Process:
+            returncode = 0
+
+            async def communicate(self):
+                return None, None
+
+        return Process()
+
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", launch)
+    pdf = await convert_to_pdf(source, output_dir=tmp_path / "outputs")
+
+    assert list(pdf.parent.iterdir()) == [pdf]
+    assert source.read_bytes() == b"synthetic"
+
+
+@pytest.mark.parametrize("payload", [b"", b"not a PDF", None])
+@pytest.mark.asyncio
+async def test_invalid_output_is_rejected_and_cleaned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload
+) -> None:
+    source = tmp_path / "input.docx"
+    source.write_bytes(b"synthetic")
+
+    async def launch(*args, **kwargs):
+        job_dir = Path(args[args.index("--outdir") + 1])
+        if payload is not None:
+            (job_dir / "input.pdf").write_bytes(payload)
+
+        class Process:
+            returncode = 0
+
+            async def communicate(self):
+                return None, None
+
+        return Process()
+
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", launch)
+    with pytest.raises(ConversionError, match="PDF output"):
+        await convert_to_pdf(source, output_dir=tmp_path / "outputs")
+    assert list((tmp_path / "outputs").iterdir()) == []
+    assert source.read_bytes() == b"synthetic"

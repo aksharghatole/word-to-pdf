@@ -9,6 +9,7 @@
   const ALLOWED = [".docx", ".doc", ".odt", ".rtf", ".txt"];
 
   let lastFile = null;
+  let converting = false;
 
   function setStatus(html, kind = "") {
     statusEl.hidden = false;
@@ -120,6 +121,7 @@
   }
 
   async function uploadFile(file) {
+    if (converting) return;
     const error = validate(file);
     if (error) {
       lastFile = null;
@@ -132,6 +134,8 @@
     const formData = new FormData();
     formData.append("file", file);
 
+    converting = true;
+    fileInput.disabled = true;
     dropZone.classList.add("busy");
     renderBusy(file.name);
 
@@ -154,6 +158,8 @@
     } catch (err) {
       renderError(err.message || "Conversion failed.");
     } finally {
+      converting = false;
+      fileInput.disabled = false;
       dropZone.classList.remove("busy");
       fileInput.value = "";
     }
@@ -161,7 +167,7 @@
 
   // Click to open file picker (ignore clicks that landed on inner buttons)
   dropZone.addEventListener("click", (e) => {
-    if (e.target.closest("button")) return;
+    if (converting || e.target.closest("button")) return;
     fileInput.click();
   });
 

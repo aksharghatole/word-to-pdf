@@ -81,11 +81,11 @@
            <div class="status-sub">Original: ${escapeHtml(filename)}</div>
          </div>
        </div>
-       <button type="button" class="action" id="convert-another">Convert another</button>`,
+       ${batchRunning ? "" : `<button type="button" class="action" id="convert-another">Convert another</button>`}`,
       "success"
     );
     const btn = document.getElementById("convert-another");
-    if (btn) {
+    if (btn && !batchRunning) {
       btn.addEventListener("click", () => {
         clearStatus();
         fileInput.click();
@@ -105,11 +105,11 @@
            <div class="status-sub">${escapeHtml(message)}</div>
          </div>
        </div>
-       <button type="button" class="action" id="retry">Try again</button>`,
+       ${batchRunning ? "" : `<button type="button" class="action" id="retry">Try again</button>`}`,
       "error"
     );
     const btn = document.getElementById("retry");
-    if (btn) {
+    if (btn && !batchRunning) {
       btn.addEventListener("click", () => {
         if (lastFile) {
           uploadFile(lastFile);
@@ -164,7 +164,7 @@
       renderError(String(err?.message || "Conversion failed."));
     } finally {
       converting = false;
-      fileInput.disabled = false;
+      fileInput.disabled = batchRunning;
       dropZone.classList.remove("busy");
       fileInput.value = "";
     }
@@ -177,13 +177,18 @@
     if (batch.length > 10) { lastFile = null; renderError("Select at most 10 documents per batch."); return; }
     if (batch.length === 1) { await uploadFile(batch[0]); return; }
     batchRunning = true;
+    fileInput.disabled = true;
     let succeeded = 0;
     const failed = [];
-    for (const file of batch) {
-      if (await uploadFile(file)) succeeded++;
-      else failed.push(file.name);
+    try {
+      for (const file of batch) {
+        if (await uploadFile(file)) succeeded++;
+        else failed.push(file.name);
+      }
+    } finally {
+      batchRunning = false;
+      fileInput.disabled = false;
     }
-    batchRunning = false;
     lastFile = null;
     setStatus(`<div>${succeeded} of ${batch.length} documents converted.</div>${failed.length ? `<div>Failed: ${failed.map(escapeHtml).join(", ")}</div>` : ""}`, failed.length ? "error" : "success");
   }

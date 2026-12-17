@@ -44,6 +44,8 @@ jobs:
         run: python -m pytest -v
         env:
           HOME: /tmp
+      - name: Frontend batch regression tests
+        run: node --test tests/frontend-batch.test.mjs
       - name: Build and verify non-root container
         run: |
           docker build -f backend/Dockerfile -t word-to-pdf:ci .

@@ -118,6 +118,9 @@ async def convert_to_pdf(
         with pdfs[0].open("rb") as result:
             if result.read(5) != b"%PDF-":
                 raise ConversionError("Conversion produced invalid PDF output.")
+            result.seek(max(0, pdfs[0].stat().st_size - 1024))
+            if not result.read().rstrip(b"\x00\t\n\x0c\r ").endswith(b"%%EOF"):
+                raise ConversionError("Conversion produced invalid PDF output.")
 
         # LibreOffice has exited; its private profile is no longer needed.
         # Keep only the PDF for the response's post-download cleanup.

@@ -47,7 +47,9 @@ python -m pytest -v
 
 ## Capacity and untrusted documents
 
-The API currently accepts files up to 20 MB. Each application process allows
+The API currently accepts files up to 20 MB. The complete multipart request is
+limited to 20 MB plus 64 KiB of form overhead, including streamed requests; an
+oversized body returns HTTP 413 before conversion. Each application process allows
 two active LibreOffice conversions by default, waits up to 0.1 seconds for a
 slot, and terminates a conversion after 120 seconds. These limits are
 process-local: adding application workers or replicas multiplies the total

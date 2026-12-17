@@ -14,9 +14,11 @@ from .config import (
     CONVERSION_QUEUE_WAIT_SECONDS,
     MAX_CONCURRENT_CONVERSIONS,
     MAX_FILE_SIZE,
+    MAX_REQUEST_SIZE,
     UPLOAD_DIR,
 )
 from .converter import ConversionError, convert_to_pdf
+from .request_limits import ConversionBodyLimit
 
 _conversion_slots = asyncio.Semaphore(MAX_CONCURRENT_CONVERSIONS)
 
@@ -35,6 +37,7 @@ app = FastAPI(
     description="Convert Word documents to PDF. Self-hosted, privacy-first.",
     version="0.1.0",
 )
+app.add_middleware(ConversionBodyLimit, max_bytes=MAX_REQUEST_SIZE)
 
 
 @app.get("/api/health")
@@ -59,8 +62,8 @@ async def convert(file: UploadFile = File(...)) -> FileResponse:
             ),
         )
 
-    # Reject excess work before reading/spooling the uploaded body. The short
-    # bounded wait avoids an unbounded queue of requests behind LibreOffice.
+    # Reject excess work before reading the parsed upload or starting LibreOffice.
+    # The body-limit middleware bounds the preceding multipart parsing step.
     try:
         await asyncio.wait_for(
             _conversion_slots.acquire(), timeout=CONVERSION_QUEUE_WAIT_SECONDS

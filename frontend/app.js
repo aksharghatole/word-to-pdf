@@ -158,6 +158,7 @@
       const downloadName = pdfNameFor(file.name);
       downloadBlob(blob, downloadName);
       renderSuccess(file.name, downloadName);
+      return true;
     } catch (err) {
       renderError(err.message || "Conversion failed.");
     } finally {
@@ -168,6 +169,22 @@
     }
   }
 
+  async function uploadBatch(files) {
+    if (converting) return;
+    const batch = Array.from(files || []);
+    if (!batch.length) return;
+    if (batch.length > 10) { lastFile = null; renderError("Select at most 10 documents per batch."); return; }
+    if (batch.length === 1) { await uploadFile(batch[0]); return; }
+    let succeeded = 0;
+    const failed = [];
+    for (const file of batch) {
+      if (await uploadFile(file)) succeeded++;
+      else failed.push(file.name);
+    }
+    lastFile = null;
+    setStatus(`<div>${succeeded} of ${batch.length} documents converted.</div>${failed.length ? `<div>Failed: ${failed.map(escapeHtml).join(", ")}</div>` : ""}`, failed.length ? "error" : "success");
+  }
+
   // Click to open file picker (ignore clicks that landed on inner buttons)
   dropZone.addEventListener("click", (e) => {
     if (converting || e.target.closest("button")) return;
@@ -175,8 +192,7 @@
   });
 
   fileInput.addEventListener("change", (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (file) uploadFile(file);
+    uploadBatch(e.target.files);
   });
 
   ["dragenter", "dragover"].forEach((evt) => {
@@ -197,8 +213,7 @@
   });
 
   dropZone.addEventListener("drop", (e) => {
-    const file = e.dataTransfer && e.dataTransfer.files[0];
-    if (file) uploadFile(file);
+    uploadBatch(e.dataTransfer?.files);
   });
 
   ["dragover", "drop"].forEach((evt) => {

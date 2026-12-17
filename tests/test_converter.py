@@ -152,7 +152,10 @@ async def test_success_removes_private_profile(
     assert source.read_bytes() == b"synthetic"
 
 
-@pytest.mark.parametrize("payload", [b"", b"not a PDF", b"%PDF-1.4", b"%PDF-1.4\n%%EOF\ntruncated update", None])
+@pytest.mark.parametrize(
+    "payload",
+    [b"", b"not a PDF", b"%PDF-1.4", b"%PDF-1.4\n%%EOF\ntruncated update", None],
+)
 @pytest.mark.asyncio
 async def test_invalid_output_is_rejected_and_cleaned(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload

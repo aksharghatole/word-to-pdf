@@ -153,7 +153,8 @@
       }
 
       const blob = await res.blob();
-      if (await blob.slice(0, 5).text() !== "%PDF-") {
+      const tail = await blob.slice(Math.max(0, blob.size - 1024)).text();
+      if (await blob.slice(0, 5).text() !== "%PDF-" || !/%%EOF[\x00\t\n\f\r ]*$/.test(tail)) {
         throw new Error("The server returned an invalid PDF. Please try again.");
       }
       const downloadName = pdfNameFor(file.name);

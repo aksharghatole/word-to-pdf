@@ -15,6 +15,8 @@ OUTPUT_DIR.mkdir(exist_ok=True)
 MAX_FILE_SIZE = 20 * 1024 * 1024
 # Bound the complete multipart body, including form framing and metadata.
 MAX_REQUEST_SIZE = MAX_FILE_SIZE + 64 * 1024
+# Bound the generated PDF response independently of the upload size.
+MAX_OUTPUT_SIZE = 64 * 1024 * 1024
 
 # Formats LibreOffice can convert to PDF.
 ALLOWED_EXTENSIONS = {".docx", ".doc", ".odt", ".rtf", ".txt"}

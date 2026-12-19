@@ -246,3 +246,31 @@ async def test_symlink_output_is_rejected(
         await convert_to_pdf(source, output_dir=tmp_path / "outputs")
     assert list((tmp_path / "outputs").iterdir()) == []
     assert external.read_bytes() == b"%PDF-1.4\n%%EOF\n"
+
+
+@pytest.mark.asyncio
+async def test_oversized_pdf_output_is_rejected_and_cleaned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "input.docx"
+    source.write_bytes(b"synthetic")
+    monkeypatch.setattr(converter, "MAX_OUTPUT_SIZE", 32)
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+
+    async def launch(*args, **kwargs):
+        job_dir = Path(args[args.index("--outdir") + 1])
+        (job_dir / "input.pdf").write_bytes(b"%PDF-1.4\n" + b"x" * 32 + b"\n%%EOF\n")
+
+        class Process:
+            returncode = 0
+
+            async def communicate(self):
+                return None, None
+
+        return Process()
+
+    monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", launch)
+    with pytest.raises(ConversionError, match="exceeding the size limit"):
+        await convert_to_pdf(source, output_dir=tmp_path / "outputs")
+    assert list((tmp_path / "outputs").iterdir()) == []
+    assert source.read_bytes() == b"synthetic"

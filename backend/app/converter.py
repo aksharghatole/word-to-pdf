@@ -8,7 +8,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from .config import OUTPUT_DIR
+from .config import MAX_OUTPUT_SIZE, OUTPUT_DIR
 
 
 class ConversionError(Exception):
@@ -115,10 +115,15 @@ async def convert_to_pdf(
         # A successful exit does not guarantee a usable output file.
         if len(pdfs) != 1 or pdfs[0].is_symlink() or not pdfs[0].is_file():
             raise ConversionError("Conversion produced invalid PDF output.")
+        output_size = pdfs[0].stat().st_size
+        if output_size > MAX_OUTPUT_SIZE:
+            raise ConversionError(
+                "Conversion produced PDF output exceeding the size limit."
+            )
         with pdfs[0].open("rb") as result:
             if result.read(5) != b"%PDF-":
                 raise ConversionError("Conversion produced invalid PDF output.")
-            result.seek(max(0, pdfs[0].stat().st_size - 1024))
+            result.seek(max(0, output_size - 1024))
             if not result.read().rstrip(b"\x00\t\n\x0c\r ").endswith(b"%%EOF"):
                 raise ConversionError("Conversion produced invalid PDF output.")
 

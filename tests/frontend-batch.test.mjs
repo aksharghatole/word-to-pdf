@@ -47,3 +47,11 @@ test('truncated PDF response is not downloaded and batch continues',async()=>{
   assert.match(h.status.innerHTML,/1 of 2/);
   assert.match(h.status.innerHTML,/truncated.txt/);
 });
+
+
+test('batch gives matching basenames distinct PDF download names',async()=>{
+  const h=harness();
+  await h.batch(['report.docx','Report.txt','report (2).odt','report.rtf'].map(name=>({name,size:1})));
+  assert.deepEqual(h.downloads,['report.pdf','Report (2).pdf','report (2) (2).pdf','report (3).pdf']);
+  assert.match(h.status.innerHTML,/4 of 4/);
+});

@@ -41,6 +41,16 @@
     return `${base}.pdf`;
   }
 
+  function reservePdfName(name, used) {
+    const original = pdfNameFor(name);
+    if (!used) return original;
+    let candidate = original, suffix = 2;
+    const key = value => value.normalize("NFC").toLowerCase();
+    while (used.has(key(candidate))) candidate = `${original.slice(0, -4)} (${suffix++}).pdf`;
+    used.add(key(candidate));
+    return candidate;
+  }
+
   function validate(file) {
     if (!file) return "No file selected.";
     if (!ALLOWED.includes(extOf(file.name))) {
@@ -121,7 +131,7 @@
     }
   }
 
-  async function uploadFile(file) {
+  async function uploadFile(file, usedNames) {
     if (converting) return;
     const error = validate(file);
     if (error) {
@@ -157,7 +167,7 @@
       if (await blob.slice(0, 5).text() !== "%PDF-" || !/%%EOF[\x00\t\n\f\r ]*$/.test(tail)) {
         throw new Error("The server returned an invalid PDF. Please try again.");
       }
-      const downloadName = pdfNameFor(file.name);
+      const downloadName = reservePdfName(file.name, usedNames);
       downloadBlob(blob, downloadName);
       renderSuccess(file.name, downloadName);
       return true;
@@ -181,9 +191,10 @@
     fileInput.disabled = true;
     let succeeded = 0;
     const failed = [];
+    const usedNames = new Set();
     try {
       for (const file of batch) {
-        if (await uploadFile(file)) succeeded++;
+        if (await uploadFile(file, usedNames)) succeeded++;
         else failed.push(file.name);
       }
     } finally {

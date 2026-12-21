@@ -15,6 +15,7 @@ from .config import (
     MAX_CONCURRENT_CONVERSIONS,
     MAX_FILE_SIZE,
     MAX_REQUEST_SIZE,
+    OUTPUT_DIR,
     UPLOAD_DIR,
 )
 from .converter import ConversionError, convert_to_pdf
@@ -44,7 +45,7 @@ app.add_middleware(ConversionBodyLimit, max_bytes=MAX_REQUEST_SIZE)
 @app.on_event("startup")
 async def remove_stale_conversion_jobs() -> None:
     """Remove only old, app-owned job artifacts left by a process interruption."""
-    cleanup_stale_jobs(UPLOAD_DIR, Path(__file__).resolve().parent.parent / "outputs")
+    cleanup_stale_jobs(UPLOAD_DIR, OUTPUT_DIR)
 
 
 @app.get("/api/health")

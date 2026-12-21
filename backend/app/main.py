@@ -15,10 +15,12 @@ from .config import (
     MAX_CONCURRENT_CONVERSIONS,
     MAX_FILE_SIZE,
     MAX_REQUEST_SIZE,
+    OUTPUT_DIR,
     UPLOAD_DIR,
 )
 from .converter import ConversionError, convert_to_pdf
 from .request_limits import ConversionBodyLimit
+from .stale_jobs import cleanup_stale_jobs
 
 _conversion_slots = asyncio.Semaphore(MAX_CONCURRENT_CONVERSIONS)
 
@@ -38,6 +40,12 @@ app = FastAPI(
     version="0.1.0",
 )
 app.add_middleware(ConversionBodyLimit, max_bytes=MAX_REQUEST_SIZE)
+
+
+@app.on_event("startup")
+async def remove_stale_conversion_jobs() -> None:
+    """Remove only old, app-owned job artifacts left by a process interruption."""
+    cleanup_stale_jobs(UPLOAD_DIR, OUTPUT_DIR)
 
 
 @app.get("/api/health")

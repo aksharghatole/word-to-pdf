@@ -49,7 +49,10 @@ def cleanup_stale_jobs(
                         continue
                 else:
                     stem, suffix = os.path.splitext(name)
-                    if not _JOB_ID.fullmatch(stem) or suffix.lower() not in ALLOWED_EXTENSIONS:
+                    if (
+                        not _JOB_ID.fullmatch(stem)
+                        or suffix.lower() not in ALLOWED_EXTENSIONS
+                    ):
                         continue
                 try:
                     if entry.is_symlink():

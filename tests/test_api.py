@@ -139,3 +139,43 @@ async def test_convert_rejects_requests_when_worker_capacity_is_full(
     assert res.status_code == 503
     assert res.headers["retry-after"] == "1"
     assert res.json()["detail"] == "Converter is busy. Please retry shortly."
+
+
+async def test_cancelled_request_releases_capacity_and_removes_upload(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Cancellation at the HTTP boundary must release its slot and private upload."""
+    import app.main as main
+
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    slots = asyncio.Semaphore(1)
+    conversion_started = asyncio.Event()
+
+    async def wait_for_cancellation(_input_path: Path) -> Path:
+        conversion_started.set()
+        await asyncio.Event().wait()
+        raise AssertionError("Conversion should be cancelled")
+
+    monkeypatch.setattr(main, "UPLOAD_DIR", upload_dir)
+    monkeypatch.setattr(main, "_conversion_slots", slots)
+    monkeypatch.setattr(main, "convert_to_pdf", wait_for_cancellation)
+
+    request = asyncio.create_task(
+        client.post(
+            "/api/convert",
+            files={"file": ("cancel-me.docx", b"synthetic document", "application/octet-stream")},
+        )
+    )
+    await asyncio.wait_for(conversion_started.wait(), timeout=1)
+    assert len(list(upload_dir.iterdir())) == 1
+
+    request.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+
+    assert list(upload_dir.iterdir()) == []
+    await asyncio.wait_for(slots.acquire(), timeout=0.1)
+    slots.release()

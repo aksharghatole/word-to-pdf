@@ -166,7 +166,13 @@ async def test_cancelled_request_releases_capacity_and_removes_upload(
     request = asyncio.create_task(
         client.post(
             "/api/convert",
-            files={"file": ("cancel-me.docx", b"synthetic document", "application/octet-stream")},
+            files={
+                "file": (
+                    "cancel-me.docx",
+                    b"synthetic document",
+                    "application/octet-stream",
+                )
+            },
         )
     )
     await asyncio.wait_for(conversion_started.wait(), timeout=1)

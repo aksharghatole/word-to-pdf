@@ -310,9 +310,7 @@ async def test_cancelled_conversion_kills_process_and_removes_job_files(
     source = tmp_path / "input.docx"
     source.write_bytes(b"synthetic")
 
-    task = asyncio.create_task(
-        convert_to_pdf(source, output_dir=tmp_path / "outputs")
-    )
+    task = asyncio.create_task(convert_to_pdf(source, output_dir=tmp_path / "outputs"))
     await asyncio.wait_for(started.wait(), timeout=1)
     task.cancel()
 

@@ -131,6 +131,13 @@ async def test_success_removes_private_profile(
 
     async def launch(*args, **kwargs):
         job_dir = Path(args[args.index("--outdir") + 1])
+        assert kwargs["env"]["HOME"] == str(job_dir / "home")
+        assert kwargs["env"]["TMPDIR"] == str(job_dir / "tmp")
+        assert kwargs["env"]["TMP"] == str(job_dir / "tmp")
+        assert kwargs["env"]["TEMP"] == str(job_dir / "tmp")
+        assert {"--nodefault", "--nolockcheck", "--nologo", "--nofirststartwizard"}.issubset(args)
+        assert (job_dir / "home").is_dir()
+        assert (job_dir / "tmp").is_dir()
         profile = job_dir / "profile"
         profile.mkdir()
         (profile / "settings.xml").write_text("synthetic profile")

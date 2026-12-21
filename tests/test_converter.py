@@ -337,7 +337,6 @@ async def test_cancelled_conversion_kills_process_and_removes_job_files(
     assert source.read_bytes() == b"synthetic"
 
 
-
 @pytest.mark.skipif(
     os.name != "posix" or not Path("/proc").is_dir(),
     reason="Process-group descendant verification requires POSIX /proc",

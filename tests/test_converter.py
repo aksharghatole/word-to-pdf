@@ -349,13 +349,13 @@ async def test_termination_kills_converter_process_group_descendants() -> None:
         "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
         "time.sleep(30)"
     )
-    parent_code = (
-        "import subprocess, sys, time; "
-        "child = subprocess.Popen([sys.executable, '-c', "
-        + repr(child_code)
-        + "]); "
-        "print(child.pid, flush=True); "
-        "time.sleep(30)"
+    parent_code = "\\n".join(
+        [
+            "import subprocess, sys, time",
+            "child = subprocess.Popen([sys.executable, '-c', " + repr(child_code) + "])",
+            "print(child.pid, flush=True)",
+            "time.sleep(30)",
+        ]
     )
     process = await asyncio.create_subprocess_exec(
         sys.executable,

@@ -69,12 +69,32 @@ async def convert_to_pdf(
     job_id = uuid.uuid4().hex
     job_dir = output_dir.resolve() / job_id
     job_dir.mkdir(parents=True, mode=0o700, exist_ok=False)
+    home_dir = job_dir / "home"
+    temp_dir = job_dir / "tmp"
+    home_dir.mkdir(mode=0o700)
+    temp_dir.mkdir(mode=0o700)
     process_group = os.name == "posix"
+
+    # Keep LibreOffice's per-job user state and scratch files inside the
+    # private job directory instead of sharing the container user's defaults.
+    process_env = os.environ.copy()
+    process_env.update(
+        {
+            "HOME": str(home_dir),
+            "TMPDIR": str(temp_dir),
+            "TMP": str(temp_dir),
+            "TEMP": str(temp_dir),
+        }
+    )
 
     cmd = [
         soffice,
         "--headless",
         "--norestore",
+        "--nodefault",
+        "--nolockcheck",
+        "--nologo",
+        "--nofirststartwizard",
         f"-env:UserInstallation={(job_dir / 'profile').as_uri()}",
         "--convert-to",
         "pdf",
@@ -89,6 +109,7 @@ async def convert_to_pdf(
             *cmd,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            env=process_env,
             start_new_session=process_group,
         )
         try:
@@ -132,6 +153,8 @@ async def convert_to_pdf(
         profile = job_dir / "profile"
         if profile.exists():
             shutil.rmtree(profile)
+        shutil.rmtree(home_dir, ignore_errors=True)
+        shutil.rmtree(temp_dir, ignore_errors=True)
         return pdfs[0]
     except BaseException:
         if proc is not None and proc.returncode is None:

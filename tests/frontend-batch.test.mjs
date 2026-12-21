@@ -58,7 +58,7 @@ test('batch gives matching basenames distinct PDF download names',async()=>{
 
 test('batch cancellation finishes current file and skips the remaining queue',async()=>{
   let finish;
-  const h=harness({}, {fetch:()=>new Promise(resolve=>{finish=()=>resolve({ok:true,blob:async()=>new Blob(['%PDF-test\\n%%EOF\\n'])});})});
+  const h=harness({}, {fetch:()=>new Promise(resolve=>{finish=()=>resolve({ok:true,blob:async()=>new Blob(['%PDF-test\n%%EOF\n'])});})});
   const pending=h.batch([{name:'one.txt',size:1},{name:'two.txt',size:1},{name:'three.txt',size:1}]);
   await Promise.resolve();
   h.buttons['cancel-batch'].click();
@@ -73,7 +73,7 @@ test('failed batch files can be retried separately',async()=>{
   let fail=true;
   const h=harness({}, {fetch:async(name)=>{
     if(name==='retry.txt' && fail) return {ok:false,status:503,json:async()=>({detail:'Busy'})};
-    return {ok:true,blob:async()=>new Blob(['%PDF-test\\n%%EOF\\n'])};
+    return {ok:true,blob:async()=>new Blob(['%PDF-test\n%%EOF\n'])};
   }});
   await h.batch([{name:'retry.txt',size:1},{name:'good.txt',size:1}]);
   assert.match(h.status.innerHTML,/1 of 2/);

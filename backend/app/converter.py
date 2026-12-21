@@ -84,7 +84,6 @@ async def convert_to_pdf(
             "TMPDIR": str(temp_dir),
             "TMP": str(temp_dir),
             "TEMP": str(temp_dir),
-            "SAL_USE_VCLPLUGIN": "gen",
         }
     )
 
@@ -154,6 +153,8 @@ async def convert_to_pdf(
         profile = job_dir / "profile"
         if profile.exists():
             shutil.rmtree(profile)
+        shutil.rmtree(home_dir, ignore_errors=True)
+        shutil.rmtree(temp_dir, ignore_errors=True)
         return pdfs[0]
     except BaseException:
         if proc is not None and proc.returncode is None:

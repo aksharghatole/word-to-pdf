@@ -72,12 +72,23 @@
     URL.revokeObjectURL(url);
   }
 
+  function bindBatchCancel() {
+    const cancel = document.getElementById("cancel-batch");
+    if (cancel) cancel.addEventListener("click", () => {
+      if (activeBatch) activeBatch.cancelRequested = true;
+      cancel.disabled = true;
+      cancel.textContent = "Stopping after current file…";
+    });
+  }
+
   function renderBusy(filename) {
     setStatus(
       `<span class="spinner" aria-hidden="true"></span>
-       <span>Converting <strong>${escapeHtml(filename)}</strong>…</span>`,
+       <span>Converting <strong>${escapeHtml(filename)}</strong>…</span>
+       ${batchRunning ? '<div><button type="button" class="action" id="cancel-batch">Cancel remaining</button></div>' : ""}`,
       "busy"
     );
+    if (batchRunning) bindBatchCancel();
   }
 
   function renderSuccess(filename, downloadName) {
@@ -187,12 +198,7 @@
        <button type="button" class="action" id="cancel-batch">Cancel remaining</button>`,
       "busy"
     );
-    const cancel = document.getElementById("cancel-batch");
-    if (cancel) cancel.addEventListener("click", () => {
-      if (activeBatch) activeBatch.cancelRequested = true;
-      cancel.disabled = true;
-      cancel.textContent = "Stopping after current file…";
-    });
+    bindBatchCancel();
   }
 
   function renderBatchSummary(total, succeeded, failed, cancelled) {

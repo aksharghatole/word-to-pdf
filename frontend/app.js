@@ -84,7 +84,7 @@
   function renderBusy(filename) {
     setStatus(
       `<span class="spinner" aria-hidden="true"></span>
-       <span>Converting <strong>${escapeHtml(filename)}</strong>…</span>
+       <span>${batchRunning ? `Converting ${activeBatch.current} of ${activeBatch.total}: ` : "Converting "}<strong>${escapeHtml(filename)}</strong>…</span>
        ${batchRunning ? '<div><button type="button" class="action" id="cancel-batch">Cancel remaining</button></div>' : ""}`,
       "busy"
     );
@@ -227,7 +227,7 @@
     if (batch.length === 1) { await uploadFile(batch[0]); return; }
 
     batchRunning = true;
-    activeBatch = { cancelRequested: false };
+    activeBatch = { cancelRequested: false, current: 0, total: batch.length };
     fileInput.disabled = true;
     let succeeded = 0;
     const failed = [];
@@ -237,6 +237,7 @@
       for (const file of batch) {
         if (activeBatch.cancelRequested) break;
         attempted++;
+        activeBatch.current = attempted;
         renderBatchProgress(attempted, batch.length, file.name);
         if (await uploadFile(file, usedNames)) succeeded++;
         else failed.push(file);

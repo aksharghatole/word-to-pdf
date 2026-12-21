@@ -72,12 +72,23 @@
     URL.revokeObjectURL(url);
   }
 
+  function bindBatchCancel() {
+    const cancel = document.getElementById("cancel-batch");
+    if (cancel) cancel.addEventListener("click", () => {
+      if (activeBatch) activeBatch.cancelRequested = true;
+      cancel.disabled = true;
+      cancel.textContent = "Stopping after current file…";
+    });
+  }
+
   function renderBusy(filename) {
     setStatus(
       `<span class="spinner" aria-hidden="true"></span>
-       <span>Converting <strong>${escapeHtml(filename)}</strong>…</span>`,
+       <span>${batchRunning ? `Converting ${activeBatch.current} of ${activeBatch.total}: ` : "Converting "}<strong>${escapeHtml(filename)}</strong>…</span>
+       ${batchRunning ? '<div><button type="button" class="action" id="cancel-batch">Cancel remaining</button></div>' : ""}`,
       "busy"
     );
+    if (batchRunning) bindBatchCancel();
   }
 
   function renderSuccess(filename, downloadName) {
@@ -181,28 +192,64 @@
     }
   }
 
-  async function uploadBatch(files) {
+  function renderBatchProgress(index, total, filename) {
+    setStatus(
+      `<div>Converting ${index} of ${total}: <strong>${escapeHtml(filename)}</strong></div>
+       <button type="button" class="action" id="cancel-batch">Cancel remaining</button>`,
+      "busy"
+    );
+    bindBatchCancel();
+  }
+
+  function renderBatchSummary(total, succeeded, failed, cancelled) {
+    const skipped = total - succeeded - failed.length;
+    const details = failed.length
+      ? `<div class="status-sub">Failed: ${failed.map(file => escapeHtml(file.name)).join(", ")}</div>`
+      : "";
+    const retry = failed.length
+      ? '<button type="button" class="action" id="retry-failed">Retry failed files</button>'
+      : "";
+    const message = cancelled
+      ? `Stopped after current file. ${skipped} remaining file(s) not attempted.`
+      : `${succeeded} of ${total} documents converted.`;
+    setStatus(`<div>${message}</div>${details}${retry}`, failed.length ? "error" : (cancelled ? "busy" : "success"));
+    const retryButton = document.getElementById("retry-failed");
+    if (retryButton) retryButton.addEventListener("click", () => uploadBatch(failed, true));
+  }
+
+  let activeBatch = null;
+
+  async function uploadBatch(files, forceBatch = false) {
     if (converting || batchRunning) return;
     const batch = Array.from(files || []);
     if (!batch.length) return;
     if (batch.length > 10) { lastFile = null; renderError("Select at most 10 documents per batch."); return; }
-    if (batch.length === 1) { await uploadFile(batch[0]); return; }
+    if (batch.length === 1 && !forceBatch) { await uploadFile(batch[0]); return; }
+
     batchRunning = true;
+    activeBatch = { cancelRequested: false, current: 0, total: batch.length };
     fileInput.disabled = true;
     let succeeded = 0;
     const failed = [];
     const usedNames = new Set();
+    let attempted = 0;
     try {
       for (const file of batch) {
+        if (activeBatch.cancelRequested) break;
+        attempted++;
+        activeBatch.current = attempted;
+        renderBatchProgress(attempted, batch.length, file.name);
         if (await uploadFile(file, usedNames)) succeeded++;
-        else failed.push(file.name);
+        else failed.push(file);
       }
     } finally {
+      const cancelled = activeBatch.cancelRequested;
+      activeBatch = null;
       batchRunning = false;
       fileInput.disabled = false;
+      lastFile = null;
+      renderBatchSummary(batch.length, succeeded, failed, cancelled);
     }
-    lastFile = null;
-    setStatus(`<div>${succeeded} of ${batch.length} documents converted.</div>${failed.length ? `<div>Failed: ${failed.map(escapeHtml).join(", ")}</div>` : ""}`, failed.length ? "error" : "success");
   }
 
   // Click to open file picker (ignore clicks that landed on inner buttons)

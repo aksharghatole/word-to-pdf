@@ -286,3 +286,50 @@ async def test_oversized_pdf_output_is_rejected_and_cleaned(
         await convert_to_pdf(source, output_dir=tmp_path / "outputs")
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
+
+
+@pytest.mark.asyncio
+async def test_cancelled_conversion_kills_process_and_removes_job_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Client/task cancellation must not leave LibreOffice or private job files behind."""
+    started = asyncio.Event()
+
+    class HangingProcess:
+        pid = 12345
+        returncode = None
+        killed = False
+        communicate_calls = 0
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            self.communicate_calls += 1
+            if self.killed:
+                self.returncode = -9
+                return b"", b""
+            started.set()
+            await asyncio.Event().wait()
+
+    process = HangingProcess()
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    monkeypatch.setattr(
+        converter.asyncio, "create_subprocess_exec", AsyncMock(return_value=process)
+    )
+
+    def terminate(proc: HangingProcess, process_group: bool) -> None:
+        proc.killed = True
+
+    monkeypatch.setattr(converter, "_terminate_process", terminate)
+    source = tmp_path / "input.docx"
+    source.write_bytes(b"synthetic")
+
+    task = asyncio.create_task(convert_to_pdf(source, output_dir=tmp_path / "outputs"))
+    await asyncio.wait_for(started.wait(), timeout=1)
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert process.killed
+    assert process.communicate_calls == 2
+    assert list((tmp_path / "outputs").iterdir()) == []
+    assert source.read_bytes() == b"synthetic"

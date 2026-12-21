@@ -214,17 +214,17 @@
       : `${succeeded} of ${total} documents converted.`;
     setStatus(`<div>${message}</div>${details}${retry}`, failed.length ? "error" : (cancelled ? "busy" : "success"));
     const retryButton = document.getElementById("retry-failed");
-    if (retryButton) retryButton.addEventListener("click", () => uploadBatch(failed));
+    if (retryButton) retryButton.addEventListener("click", () => uploadBatch(failed, true));
   }
 
   let activeBatch = null;
 
-  async function uploadBatch(files) {
+  async function uploadBatch(files, forceBatch = false) {
     if (converting || batchRunning) return;
     const batch = Array.from(files || []);
     if (!batch.length) return;
     if (batch.length > 10) { lastFile = null; renderError("Select at most 10 documents per batch."); return; }
-    if (batch.length === 1) { await uploadFile(batch[0]); return; }
+    if (batch.length === 1 && !forceBatch) { await uploadFile(batch[0]); return; }
 
     batchRunning = true;
     activeBatch = { cancelRequested: false, current: 0, total: batch.length };

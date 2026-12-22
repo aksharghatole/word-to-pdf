@@ -1,8 +1,10 @@
 """Tests for the LibreOffice conversion service."""
 
 import asyncio
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -128,13 +130,21 @@ async def test_success_removes_private_profile(
 ) -> None:
     source = tmp_path / "input.docx"
     source.write_bytes(b"synthetic")
+    monkeypatch.setenv("APP_SECRET_TOKEN", "must-not-reach-converter")
+    monkeypatch.setenv("PYTHONPATH", "/private/application/path")
+    monkeypatch.setenv("LD_PRELOAD", "/private/loader/override")
 
     async def launch(*args, **kwargs):
         job_dir = Path(args[args.index("--outdir") + 1])
-        assert kwargs["env"]["HOME"] == str(job_dir / "home")
-        assert kwargs["env"]["TMPDIR"] == str(job_dir / "tmp")
-        assert kwargs["env"]["TMP"] == str(job_dir / "tmp")
-        assert kwargs["env"]["TEMP"] == str(job_dir / "tmp")
+        env = kwargs["env"]
+        assert env["HOME"] == str(job_dir / "home")
+        assert env["TMPDIR"] == str(job_dir / "tmp")
+        assert env["TMP"] == str(job_dir / "tmp")
+        assert env["TEMP"] == str(job_dir / "tmp")
+        assert "PATH" not in env or env["PATH"] == os.environ.get("PATH")
+        assert "APP_SECRET_TOKEN" not in env
+        assert "PYTHONPATH" not in env
+        assert "LD_PRELOAD" not in env
         assert {
             "--nodefault",
             "--nolockcheck",
@@ -333,3 +343,59 @@ async def test_cancelled_conversion_kills_process_and_removes_job_files(
     assert process.communicate_calls == 2
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or not Path("/proc").is_dir(),
+    reason="Process-group descendant verification requires POSIX /proc",
+)
+@pytest.mark.asyncio
+async def test_termination_kills_converter_process_group_descendants() -> None:
+    """A timed-out LibreOffice wrapper must not leave child processes running."""
+    child_code = (
+        "import signal, time; "
+        "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+        "time.sleep(30)"
+    )
+    child_launch = f"child = subprocess.Popen([sys.executable, '-c', {child_code!r}])"
+    parent_code = "\n".join(
+        [
+            "import subprocess, sys, time",
+            child_launch,
+            "print(child.pid, flush=True)",
+            "time.sleep(30)",
+        ]
+    )
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        parent_code,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    assert process.stdout is not None
+    child_line = await asyncio.wait_for(process.stdout.readline(), timeout=2)
+    child_pid = int(child_line)
+
+    converter._terminate_process(process, process_group=True)
+    await asyncio.wait_for(process.wait(), timeout=2)
+
+    # A killed orphan can briefly remain as a zombie until init reaps it.
+    # Either state is no longer executing converter work.
+    for _ in range(200):
+        stat_path = Path(f"/proc/{child_pid}/stat")
+        try:
+            stat = stat_path.read_text()
+        except OSError:
+            # The child may exit between the existence check and opening /proc.
+            break
+        state = stat.rsplit(")", 1)[1].split()[0]
+        if state == "Z":
+            break
+        await asyncio.sleep(0.01)
+    else:
+        raise AssertionError("Converter child process survived process-group kill")
+
+    assert process.returncode is not None
+    assert process.returncode < 0

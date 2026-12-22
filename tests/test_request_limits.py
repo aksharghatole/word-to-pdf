@@ -1,5 +1,6 @@
-import asyncio
 """Regression tests for the ASGI conversion body limit."""
+
+import asyncio
 
 from pathlib import Path
 

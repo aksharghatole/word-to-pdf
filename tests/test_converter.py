@@ -385,9 +385,11 @@ async def test_termination_kills_converter_process_group_descendants() -> None:
     # Either state is no longer executing converter work.
     for _ in range(200):
         stat_path = Path(f"/proc/{child_pid}/stat")
-        if not stat_path.exists():
+        try:
+            stat = stat_path.read_text()
+        except OSError:
+            # The child may exit between the existence check and opening /proc.
             break
-        stat = stat_path.read_text()
         state = stat.rsplit(")", 1)[1].split()[0]
         if state == "Z":
             break

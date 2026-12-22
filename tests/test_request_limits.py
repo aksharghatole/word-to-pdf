@@ -1,3 +1,4 @@
+import asyncio
 """Regression tests for the ASGI conversion body limit."""
 
 from pathlib import Path
@@ -94,3 +95,26 @@ async def test_valid_multipart_and_health_still_work(
     assert response.content == b"%PDF-test"
     assert not job_dir.exists()
     assert health.json() == {"status": "ok"}
+
+
+async def test_full_conversion_queue_returns_retryable_overload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A saturated converter rejects queued work without starting a job."""
+    async def never_convert(_source):
+        pytest.fail("A request rejected by the queue reached the converter")
+
+    monkeypatch.setattr("app.main.convert_to_pdf", never_convert)
+    monkeypatch.setattr("app.main._conversion_slots", asyncio.Semaphore(0))
+    monkeypatch.setattr("app.main.CONVERSION_QUEUE_WAIT_SECONDS", 0.01)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.post(
+            "/api/convert", files={"file": ("queued.docx", b"document")}
+        )
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "1"
+    assert response.json() == {"detail": "Converter is busy. Please retry shortly."}

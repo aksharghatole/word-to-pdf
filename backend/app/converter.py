@@ -77,7 +77,14 @@ async def convert_to_pdf(
 
     # Keep LibreOffice's per-job user state and scratch files inside the
     # private job directory instead of sharing the container user's defaults.
-    process_env = os.environ.copy()
+    # LibreOffice processes untrusted document content. Do not pass the
+    # web application's credentials, cloud tokens, Python paths, or loader
+    # overrides into that process. Retain only platform/runtime essentials.
+    process_env = {
+        key: os.environ[key]
+        for key in ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "SYSTEMROOT", "WINDIR")
+        if key in os.environ
+    }
     process_env.update(
         {
             "HOME": str(home_dir),

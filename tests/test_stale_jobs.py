@@ -78,6 +78,31 @@ def test_cleanup_skips_symlinks_and_respects_entry_budget(tmp_path: Path) -> Non
     assert first.exists() != second.exists()
 
 
+def test_cleanup_skips_symlinked_output_job_directories(tmp_path: Path) -> None:
+    """A UUID-shaped output symlink must never redirect cleanup outside outputs."""
+    uploads = tmp_path / "uploads"
+    outputs = tmp_path / "outputs"
+    uploads.mkdir()
+    outputs.mkdir()
+    external = tmp_path / "external-job"
+    external.mkdir()
+    sentinel = external / "keep.pdf"
+    sentinel.write_bytes(b"private external output")
+    link = outputs / ("2" * 32)
+
+    try:
+        link.symlink_to(external, target_is_directory=True)
+    except OSError:
+        return
+    make_old(link)
+
+    removed = cleanup_stale_jobs(uploads, outputs)
+
+    assert removed == 0
+    assert link.is_symlink()
+    assert sentinel.read_bytes() == b"private external output"
+
+
 def test_cleanup_rejects_negative_limits(tmp_path: Path) -> None:
     uploads = tmp_path / "uploads"
     outputs = tmp_path / "outputs"

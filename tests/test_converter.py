@@ -130,13 +130,21 @@ async def test_success_removes_private_profile(
 ) -> None:
     source = tmp_path / "input.docx"
     source.write_bytes(b"synthetic")
+    monkeypatch.setenv("APP_SECRET_TOKEN", "must-not-reach-converter")
+    monkeypatch.setenv("PYTHONPATH", "/private/application/path")
+    monkeypatch.setenv("LD_PRELOAD", "/private/loader/override")
 
     async def launch(*args, **kwargs):
         job_dir = Path(args[args.index("--outdir") + 1])
-        assert kwargs["env"]["HOME"] == str(job_dir / "home")
-        assert kwargs["env"]["TMPDIR"] == str(job_dir / "tmp")
-        assert kwargs["env"]["TMP"] == str(job_dir / "tmp")
-        assert kwargs["env"]["TEMP"] == str(job_dir / "tmp")
+        env = kwargs["env"]
+        assert env["HOME"] == str(job_dir / "home")
+        assert env["TMPDIR"] == str(job_dir / "tmp")
+        assert env["TMP"] == str(job_dir / "tmp")
+        assert env["TEMP"] == str(job_dir / "tmp")
+        assert "PATH" not in env or env["PATH"] == os.environ.get("PATH")
+        assert "APP_SECRET_TOKEN" not in env
+        assert "PYTHONPATH" not in env
+        assert "LD_PRELOAD" not in env
         assert {
             "--nodefault",
             "--nolockcheck",

@@ -1,7 +1,6 @@
 """Regression tests for the ASGI conversion body limit."""
 
 import asyncio
-
 from pathlib import Path
 
 import pytest
@@ -102,6 +101,7 @@ async def test_full_conversion_queue_returns_retryable_overload(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A saturated converter rejects queued work without starting a job."""
+
     async def never_convert(_source):
         pytest.fail("A request rejected by the queue reached the converter")
 

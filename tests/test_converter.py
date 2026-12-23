@@ -60,7 +60,6 @@ async def test_convert_missing_file_raises(tmp_path: Path) -> None:
         await convert_to_pdf(tmp_path / "does-not-exist.docx", output_dir=tmp_path)
 
 
-
 @pytest.mark.asyncio
 async def test_partial_job_directory_setup_is_cleaned(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

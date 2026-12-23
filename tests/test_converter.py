@@ -324,6 +324,47 @@ async def test_oversized_pdf_output_is_rejected_and_cleaned(
 
 
 @pytest.mark.asyncio
+async def test_configured_timeout_terminates_process_and_cleans_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = asyncio.Event()
+
+    class HangingProcess:
+        pid = 12345
+        returncode = None
+        killed = False
+
+        async def communicate(self):
+            if self.killed:
+                self.returncode = -9
+                return b"", b""
+            started.set()
+            await asyncio.Event().wait()
+
+    process = HangingProcess()
+
+    def terminate(proc, process_group):
+        proc.killed = True
+
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    monkeypatch.setattr(converter, "CONVERSION_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr(
+        converter.asyncio, "create_subprocess_exec", AsyncMock(return_value=process)
+    )
+    monkeypatch.setattr(converter, "_terminate_process", terminate)
+    source = tmp_path / "timeout.docx"
+    source.write_bytes(b"synthetic")
+
+    with pytest.raises(ConversionError, match="timed out"):
+        await convert_to_pdf(source, output_dir=tmp_path / "outputs")
+
+    assert started.is_set()
+    assert process.killed
+    assert list((tmp_path / "outputs").iterdir()) == []
+    assert source.read_bytes() == b"synthetic"
+
+
+@pytest.mark.asyncio
 async def test_cancelled_conversion_kills_process_and_removes_job_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -236,3 +236,43 @@ async def test_simultaneous_conversions_never_exceed_worker_cap(
     assert peak_active == 1
     assert sorted(completed) == [b"first", b"second"]
     assert list(tmp_path.iterdir()) == []
+
+
+async def test_cancelled_request_waiting_for_worker_slot_does_not_consume_capacity(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Cancelling while queued must not steal a later worker permit."""
+    import app.main as main
+
+    waiting = asyncio.Event()
+
+    class ObservableSemaphore(asyncio.Semaphore):
+        async def acquire(self) -> bool:
+            waiting.set()
+            return await super().acquire()
+
+    slots = ObservableSemaphore(0)
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setattr(main, "_conversion_slots", slots)
+    monkeypatch.setattr(main, "UPLOAD_DIR", upload_dir)
+
+    async def unexpected_conversion(_input_path: Path) -> Path:
+        raise AssertionError("A cancelled queued request must not start conversion")
+
+    monkeypatch.setattr(main, "convert_to_pdf", unexpected_conversion)
+    request = asyncio.create_task(
+        client.post(
+            "/api/convert",
+            files={"file": ("queued.docx", b"synthetic", "application/octet-stream")},
+        )
+    )
+    await asyncio.wait_for(waiting.wait(), timeout=1)
+    request.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+
+    assert list(upload_dir.iterdir()) == []
+    slots.release()
+    await asyncio.wait_for(slots.acquire(), timeout=0.1)
+    slots.release()

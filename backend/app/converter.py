@@ -71,8 +71,14 @@ async def convert_to_pdf(
     job_dir.mkdir(parents=True, mode=0o700, exist_ok=False)
     home_dir = job_dir / "home"
     temp_dir = job_dir / "tmp"
-    home_dir.mkdir(mode=0o700)
-    temp_dir.mkdir(mode=0o700)
+    try:
+        home_dir.mkdir(mode=0o700)
+        temp_dir.mkdir(mode=0o700)
+    except BaseException:
+        # Directory setup can fail before the subprocess lifecycle begins.
+        # Do not leave a half-created private job behind.
+        shutil.rmtree(job_dir, ignore_errors=True)
+        raise
     process_group = os.name == "posix"
 
     # Keep LibreOffice's per-job user state and scratch files inside the

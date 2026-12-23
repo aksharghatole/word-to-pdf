@@ -60,6 +60,32 @@ async def test_convert_missing_file_raises(tmp_path: Path) -> None:
         await convert_to_pdf(tmp_path / "does-not-exist.docx", output_dir=tmp_path)
 
 
+
+@pytest.mark.asyncio
+async def test_partial_job_directory_setup_is_cleaned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure creating the second private directory must remove the first."""
+    source = tmp_path / "input.docx"
+    source.write_bytes(b"synthetic")
+    output_dir = tmp_path / "outputs"
+    real_mkdir = Path.mkdir
+
+    def fail_tmp_directory(path: Path, *args, **kwargs):
+        if path.name == "tmp" and path.parent.parent == output_dir:
+            raise OSError("synthetic filesystem failure")
+        return real_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(converter, "_find_soffice", lambda: "soffice")
+    monkeypatch.setattr(Path, "mkdir", fail_tmp_directory)
+
+    with pytest.raises(OSError, match="synthetic filesystem failure"):
+        await convert_to_pdf(source, output_dir=output_dir)
+
+    assert list(output_dir.iterdir()) == []
+    assert source.read_bytes() == b"synthetic"
+
+
 @pytest.mark.asyncio
 async def test_failed_conversion_discards_converter_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -185,3 +185,54 @@ async def test_cancelled_request_releases_capacity_and_removes_upload(
     assert list(upload_dir.iterdir()) == []
     await asyncio.wait_for(slots.acquire(), timeout=0.1)
     slots.release()
+
+
+async def test_simultaneous_conversions_never_exceed_worker_cap(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Concurrent uploads must queue behind the configured conversion semaphore."""
+    import app.main as main
+
+    monkeypatch.setattr(main, "_conversion_slots", asyncio.Semaphore(1))
+    active = 0
+    peak_active = 0
+    completed: list[bytes] = []
+
+    async def controlled_convert(input_path: Path) -> Path:
+        nonlocal active, peak_active
+        active += 1
+        peak_active = max(peak_active, active)
+        try:
+            payload = input_path.read_bytes()
+            await asyncio.sleep(0.03)
+            job_dir = tmp_path / f"job-{len(completed)}"
+            job_dir.mkdir()
+            pdf_path = job_dir / "result.pdf"
+            pdf_path.write_bytes(b"%PDF-" + payload + b"\n%%EOF")
+            completed.append(payload)
+            return pdf_path
+        finally:
+            active -= 1
+
+    monkeypatch.setattr(main, "convert_to_pdf", controlled_convert)
+
+    async def upload(name: str, payload: bytes):
+        return await client.post(
+            "/api/convert",
+            files={"file": (name, payload, "application/octet-stream")},
+        )
+
+    first, second = await asyncio.gather(
+        upload("first.docx", b"first"),
+        upload("second.docx", b"second"),
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert {first.content, second.content} == {
+        b"%PDF-first\n%%EOF",
+        b"%PDF-second\n%%EOF",
+    }
+    assert peak_active == 1
+    assert sorted(completed) == [b"first", b"second"]
+    assert list(tmp_path.iterdir()) == []

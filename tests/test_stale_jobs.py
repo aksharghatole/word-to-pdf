@@ -70,13 +70,33 @@ def test_cleanup_skips_symlinks_and_respects_entry_budget(tmp_path: Path) -> Non
     second.mkdir()
     make_old(second)
 
-    removed = cleanup_stale_jobs(uploads, outputs, max_entries=1)
+    removed = cleanup_stale_jobs(uploads, outputs, max_entries=2)
 
     assert removed == 1
     assert link.is_symlink()
     assert external.read_bytes() == b"must remain"
-    assert first.exists() != second.exists()
+    assert not first.exists()
+    assert second.exists()
 
+
+
+def test_unknown_entries_consume_the_startup_scan_budget(tmp_path: Path) -> None:
+    """Unrelated files cannot make startup cleanup scan an unbounded directory."""
+    uploads = tmp_path / "uploads"
+    outputs = tmp_path / "outputs"
+    uploads.mkdir()
+    outputs.mkdir()
+    for index in range(5):
+        (uploads / f"unrelated-{index}.txt").write_text("keep")
+    stale = outputs / ("9" * 32)
+    stale.mkdir()
+    make_old(stale)
+
+    removed = cleanup_stale_jobs(uploads, outputs, max_entries=3)
+
+    assert removed == 0
+    assert stale.exists()
+    assert len(list(uploads.iterdir())) == 5
 
 def test_cleanup_skips_symlinked_output_job_directories(tmp_path: Path) -> None:
     """A UUID-shaped output symlink must never redirect cleanup outside outputs."""

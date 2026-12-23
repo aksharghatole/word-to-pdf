@@ -10,12 +10,8 @@ from pathlib import Path
 
 from .config import CONVERSION_TIMEOUT_SECONDS, MAX_OUTPUT_SIZE, OUTPUT_DIR
 
-
 class ConversionError(Exception):
     """Raised when LibreOffice fails to produce a PDF."""
-
-
-
 
 def _terminate_process(proc: asyncio.subprocess.Process, process_group: bool) -> None:
     """Stop a timed-out LibreOffice process, including its children on POSIX."""
@@ -27,7 +23,6 @@ def _terminate_process(proc: asyncio.subprocess.Process, process_group: bool) ->
     except ProcessLookupError:
         pass
 
-
 def _find_soffice() -> str | None:
     """Locate the LibreOffice binary on the system PATH."""
     for name in ("soffice", "libreoffice"):
@@ -35,7 +30,6 @@ def _find_soffice() -> str | None:
         if path:
             return path
     return None
-
 
 async def convert_to_pdf(
     input_path: Path,

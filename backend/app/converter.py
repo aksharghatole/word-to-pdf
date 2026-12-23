@@ -8,14 +8,13 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from .config import MAX_OUTPUT_SIZE, OUTPUT_DIR
+from .config import CONVERSION_TIMEOUT_SECONDS, MAX_OUTPUT_SIZE, OUTPUT_DIR
 
 
 class ConversionError(Exception):
     """Raised when LibreOffice fails to produce a PDF."""
 
 
-CONVERSION_TIMEOUT_SECONDS = 120
 
 
 def _terminate_process(proc: asyncio.subprocess.Process, process_group: bool) -> None:

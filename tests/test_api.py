@@ -1,6 +1,8 @@
 """Tests for the HTTP API."""
 
 import asyncio
+import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -53,6 +55,37 @@ async def test_convert_docx(client: AsyncClient, sample_docx_bytes: bytes) -> No
     assert res.headers["content-type"] == "application/pdf"
     assert "sample.pdf" in res.headers.get("content-disposition", "")
     assert res.content[:5] == b"%PDF-"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits required")
+async def test_uploaded_document_is_created_with_owner_only_permissions(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import app.main as main
+
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    observed_modes: list[int] = []
+
+    async def inspect_upload(source: Path) -> Path:
+        observed_modes.append(stat.S_IMODE(source.stat().st_mode))
+        job_dir = tmp_path / "output"
+        job_dir.mkdir()
+        result = job_dir / "result.pdf"
+        result.write_bytes(b"%PDF-test")
+        return result
+
+    monkeypatch.setattr(main, "UPLOAD_DIR", upload_dir)
+    monkeypatch.setattr(main, "convert_to_pdf", inspect_upload)
+    response = await client.post(
+        "/api/convert",
+        files={"file": ("private.docx", b"synthetic private content")},
+    )
+
+    assert response.status_code == 200
+    assert observed_modes
+    assert observed_modes[0] & 0o077 == 0
+    assert list(upload_dir.iterdir()) == []
 
 
 async def test_convert_rejects_bad_extension(client: AsyncClient) -> None:

@@ -41,8 +41,9 @@ def cleanup_stale_jobs(
             continue
         with entries:
             for entry in entries:
-                if removed >= max_entries:
+                if scanned >= max_entries:
                     break
+                scanned += 1
                 name = entry.name
                 if is_output:
                     if not _JOB_ID.fullmatch(name):

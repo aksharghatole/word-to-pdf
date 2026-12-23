@@ -51,7 +51,7 @@ The API currently accepts files up to 20 MB. The complete multipart request is
 limited to 20 MB plus 64 KiB of form overhead, including streamed requests; an
 oversized body returns HTTP 413 before conversion. Each application process allows
 two active LibreOffice conversions by default, waits up to 0.1 seconds for a
-slot, and terminates a conversion after 120 seconds. These limits are
+slot, and terminates a conversion after 120 seconds by default. Set `CONVERSION_TIMEOUT_SECONDS` to a finite positive number of seconds to tune this limit. These limits are
 process-local: adding application workers or replicas multiplies the total
 conversion capacity. Set `MAX_CONCURRENT_CONVERSIONS` and
 `CONVERSION_QUEUE_WAIT_SECONDS` deliberately, and enforce a request-body limit

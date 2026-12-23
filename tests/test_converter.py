@@ -16,7 +16,6 @@ from app.converter import ConversionError, convert_to_pdf
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
-
 @pytest.fixture(scope="session", autouse=True)
 def ensure_fixtures() -> None:
     """Generate a small .docx fixture once per test session."""
@@ -29,11 +28,9 @@ def ensure_fixtures() -> None:
         doc.add_paragraph("It should convert cleanly to PDF.")
         doc.save(docx_path)
 
-
 @pytest.fixture
 def sample_docx() -> Path:
     return FIXTURES / "sample.docx"
-
 
 @pytest.mark.skipif(
     shutil.which("soffice") is None and shutil.which("libreoffice") is None,
@@ -52,13 +49,11 @@ async def test_convert_docx_to_pdf(sample_docx: Path, tmp_path: Path) -> None:
     with pdf.open("rb") as f:
         assert f.read(5) == b"%PDF-"
 
-
 @pytest.mark.asyncio
 async def test_convert_missing_file_raises(tmp_path: Path) -> None:
     """A missing input file should raise ConversionError."""
     with pytest.raises(ConversionError):
         await convert_to_pdf(tmp_path / "does-not-exist.docx", output_dir=tmp_path)
-
 
 @pytest.mark.asyncio
 async def test_failed_conversion_discards_converter_output(
@@ -86,7 +81,6 @@ async def test_failed_conversion_discards_converter_output(
     assert kwargs["stdout"] == subprocess.DEVNULL
     assert kwargs["stderr"] == subprocess.DEVNULL
     assert list((tmp_path / "outputs").iterdir()) == []
-
 
 @pytest.mark.asyncio
 async def test_hung_conversion_is_terminated_and_job_files_are_removed(
@@ -122,7 +116,6 @@ async def test_hung_conversion_is_terminated_and_job_files_are_removed(
 
     assert list((tmp_path / "outputs").iterdir()) == []
     converter.asyncio.create_subprocess_exec.assert_awaited_once()
-
 
 @pytest.mark.asyncio
 async def test_success_removes_private_profile(
@@ -173,7 +166,6 @@ async def test_success_removes_private_profile(
     assert list(pdf.parent.iterdir()) == [pdf]
     assert source.read_bytes() == b"synthetic"
 
-
 @pytest.mark.parametrize(
     "payload",
     [b"", b"not a PDF", b"%PDF-1.4", b"%PDF-1.4\n%%EOF\ntruncated update", None],
@@ -204,7 +196,6 @@ async def test_invalid_output_is_rejected_and_cleaned(
         await convert_to_pdf(source, output_dir=tmp_path / "outputs")
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
-
 
 @pytest.mark.parametrize("directory", [False, True])
 @pytest.mark.asyncio
@@ -237,7 +228,6 @@ async def test_ambiguous_output_is_rejected_and_cleaned(
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
 
-
 @pytest.mark.asyncio
 async def test_symlink_output_is_rejected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -269,7 +259,6 @@ async def test_symlink_output_is_rejected(
     assert list((tmp_path / "outputs").iterdir()) == []
     assert external.read_bytes() == b"%PDF-1.4\n%%EOF\n"
 
-
 @pytest.mark.asyncio
 async def test_oversized_pdf_output_is_rejected_and_cleaned(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -296,8 +285,6 @@ async def test_oversized_pdf_output_is_rejected_and_cleaned(
         await convert_to_pdf(source, output_dir=tmp_path / "outputs")
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
-
-
 
 @pytest.mark.asyncio
 async def test_configured_timeout_terminates_process_and_cleans_job(
@@ -338,7 +325,6 @@ async def test_configured_timeout_terminates_process_and_cleans_job(
     assert process.killed
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
-
 
 @pytest.mark.asyncio
 async def test_cancelled_conversion_kills_process_and_removes_job_files(
@@ -385,7 +371,6 @@ async def test_cancelled_conversion_kills_process_and_removes_job_files(
     assert process.communicate_calls == 2
     assert list((tmp_path / "outputs").iterdir()) == []
     assert source.read_bytes() == b"synthetic"
-
 
 @pytest.mark.skipif(
     os.name != "posix" or not Path("/proc").is_dir(),

@@ -1,6 +1,7 @@
 """FastAPI application entry point."""
 
 import asyncio
+import os
 import uuid
 from pathlib import Path
 
@@ -97,7 +98,12 @@ async def convert(file: UploadFile = File(...)) -> FileResponse:
 
         upload_id = uuid.uuid4().hex
         input_path = UPLOAD_DIR / f"{upload_id}{ext}"
-        input_path.write_bytes(contents)
+        # Uploaded documents can contain sensitive content. Create them with
+        # owner-only permissions rather than the process-wide default mode.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        descriptor = os.open(input_path, flags, 0o600)
+        with os.fdopen(descriptor, "wb") as upload:
+            upload.write(contents)
 
         try:
             pdf_path = await convert_to_pdf(input_path)

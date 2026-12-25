@@ -55,14 +55,20 @@ jobs:
             rm /app/uploads/.ci-write /app/outputs/.ci-write &&
             ! touch /root/.ci-write
           '
-      - name: Verify Compose ingress and internal network
+      - name: Verify Compose app health and internal network
         run: |
           docker compose up -d --build
           trap 'docker compose down --volumes' EXIT
+          container_id="$(docker compose ps -q app)"
+          test -n "$container_id"
           ready=false
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8000/api/health; then
+            health="$(docker inspect "$container_id" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}')"
+            if [ "$health" = "healthy" ]; then
               ready=true
+              break
+            fi
+            if [ "$health" = "unhealthy" ] || [ "$health" = "missing" ]; then
               break
             fi
             sleep 2
@@ -70,9 +76,10 @@ jobs:
           if [ "$ready" != true ]; then
             docker compose ps
             docker compose logs --no-color app
+            echo "Compose app did not become healthy (health=$health)"
             exit 1
           fi
-          network_id="$(docker compose ps -q app | xargs docker inspect --format '{{range $name, $network := .NetworkSettings.Networks}}{{ $network.NetworkID }}{{end}}')"
+          network_id="$(docker inspect "$container_id" --format '{{range $name, $network := .NetworkSettings.Networks}}{{ $network.NetworkID }}{{end}}')"
           internal="$(docker network inspect "$network_id" --format '{{.Internal}}')"
           test "$internal" = "true" || {
             echo "Compose app network is not internal (Internal=$internal)"

@@ -59,13 +59,19 @@ jobs:
         run: |
           docker compose up -d --build
           trap 'docker compose down --volumes' EXIT
+          ready=false
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:8000/api/health; then
+              ready=true
               break
             fi
             sleep 2
           done
-          curl --fail --silent http://127.0.0.1:8000/api/health
+          if [ "$ready" != true ]; then
+            docker compose ps
+            docker compose logs --no-color app
+            exit 1
+          fi
           docker compose exec -T app python -c '
           import socket
           probe = socket.socket()

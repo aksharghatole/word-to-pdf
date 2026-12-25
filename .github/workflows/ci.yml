@@ -78,3 +78,16 @@ jobs:
             echo "Compose app network is not internal (Internal=$internal)"
             exit 1
           }
+          docker compose exec -T app python -c '
+          import socket
+          import sys
+          probe = socket.socket()
+          probe.settimeout(3)
+          try:
+              probe.connect(("1.1.1.1", 443))
+          except OSError:
+              sys.exit(0)
+          finally:
+              probe.close()
+          sys.exit("Unexpected outbound TCP connection succeeded")
+          '

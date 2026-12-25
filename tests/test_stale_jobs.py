@@ -79,7 +79,6 @@ def test_cleanup_skips_symlinks_and_respects_entry_budget(tmp_path: Path) -> Non
     assert second.exists()
 
 
-
 def test_unknown_entries_consume_the_startup_scan_budget(tmp_path: Path) -> None:
     """Unrelated files cannot make startup cleanup scan an unbounded directory."""
     uploads = tmp_path / "uploads"

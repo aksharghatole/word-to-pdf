@@ -48,7 +48,10 @@ async def test_parallel_converter_jobs_keep_profiles_and_outputs_separate(
     monkeypatch.setattr(converter.asyncio, "create_subprocess_exec", launch)
 
     outputs = await asyncio.gather(
-        *(converter.convert_to_pdf(source, output_dir=tmp_path / "outputs") for source in sources)
+        *(
+            converter.convert_to_pdf(source, output_dir=tmp_path / "outputs")
+            for source in sources
+        )
     )
 
     assert len({output.parent for output in outputs}) == 2
@@ -84,7 +87,9 @@ async def test_active_conversion_cap_rejects_overlapping_request(
     monkeypatch.setattr(main, "CONVERSION_QUEUE_WAIT_SECONDS", 0.01)
     monkeypatch.setattr(main, "convert_to_pdf", fake_convert)
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
         first_request = asyncio.create_task(
             client.post("/api/convert", files={"file": ("first.docx", b"first")})
         )

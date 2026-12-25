@@ -55,3 +55,27 @@ jobs:
             rm /app/uploads/.ci-write /app/outputs/.ci-write &&
             ! touch /root/.ci-write
           '
+      - name: Verify Compose ingress and converter egress isolation
+        run: |
+          docker compose up -d --build
+          trap 'docker compose down --volumes' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/health; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:8000/api/health
+          docker compose exec -T app python -c '
+          import socket
+          probe = socket.socket()
+          probe.settimeout(2)
+          try:
+              probe.connect(("1.1.1.1", 443))
+          except OSError:
+              pass
+          else:
+              raise SystemExit("converter container unexpectedly has outbound network access")
+          finally:
+              probe.close()
+          '

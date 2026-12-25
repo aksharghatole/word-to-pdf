@@ -26,11 +26,7 @@ async def test_parallel_converter_jobs_keep_profiles_and_outputs_separate(
         nonlocal started
         output_dir = Path(args[args.index("--outdir") + 1])
         source = Path(args[-1])
-        profile_uri = next(
-            arg
-            for arg in args
-            if arg.startswith("-env:UserInstallation=")
-        )
+        profile_uri = next(arg for arg in args if arg.startswith("-env:UserInstallation="))
         assert profile_uri.endswith((output_dir / "profile").as_uri())
         started += 1
         if started == 2:

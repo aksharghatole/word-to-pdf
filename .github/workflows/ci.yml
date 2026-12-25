@@ -55,7 +55,7 @@ jobs:
             rm /app/uploads/.ci-write /app/outputs/.ci-write &&
             ! touch /root/.ci-write
           '
-      - name: Verify Compose ingress and converter egress isolation
+      - name: Verify Compose ingress and internal network
         run: |
           docker compose up -d --build
           trap 'docker compose down --volumes' EXIT
@@ -72,16 +72,9 @@ jobs:
             docker compose logs --no-color app
             exit 1
           fi
-          docker compose exec -T app python -c '
-          import socket
-          probe = socket.socket()
-          probe.settimeout(2)
-          try:
-              probe.connect(("1.1.1.1", 443))
-          except OSError:
-              pass
-          else:
-              raise SystemExit("converter container unexpectedly has outbound network access")
-          finally:
-              probe.close()
-          '
+          network_id="$(docker compose ps -q app | xargs docker inspect --format '{{range $name, $network := .NetworkSettings.Networks}}{{ $network.NetworkID }}{{end}}')"
+          internal="$(docker network inspect "$network_id" --format '{{.Internal}}')"
+          test "$internal" = "true" || {
+            echo "Compose app network is not internal (Internal=$internal)"
+            exit 1
+          }

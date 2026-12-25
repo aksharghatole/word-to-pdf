@@ -98,6 +98,7 @@ def test_unknown_entries_consume_the_startup_scan_budget(tmp_path: Path) -> None
     assert stale.exists()
     assert len(list(uploads.iterdir())) == 5
 
+
 def test_cleanup_skips_symlinked_output_job_directories(tmp_path: Path) -> None:
     """A UUID-shaped output symlink must never redirect cleanup outside outputs."""
     uploads = tmp_path / "uploads"

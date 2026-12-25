@@ -31,9 +31,10 @@ def cleanup_stale_jobs(
         raise ValueError("Cleanup limits must be non-negative")
     cutoff = (time.time() if now is None else now) - max_age_seconds
     removed = 0
+    scanned = 0
 
     for directory, is_output in ((upload_dir, False), (output_dir, True)):
-        if removed >= max_entries:
+        if scanned >= max_entries:
             break
         try:
             entries = os.scandir(directory)
@@ -41,8 +42,9 @@ def cleanup_stale_jobs(
             continue
         with entries:
             for entry in entries:
-                if removed >= max_entries:
+                if scanned >= max_entries:
                     break
+                scanned += 1
                 name = entry.name
                 if is_output:
                     if not _JOB_ID.fullmatch(name):

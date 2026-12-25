@@ -57,8 +57,8 @@ jobs:
           '
       - name: Verify Compose app health and internal network
         run: |
-          docker compose up -d --build
           trap 'docker compose down --volumes' EXIT
+          docker compose up -d --build
           container_id="$(docker compose ps -q app)"
           test -n "$container_id"
           ready=false

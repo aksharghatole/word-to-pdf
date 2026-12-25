@@ -26,3 +26,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+# The converter has no runtime need for outbound network access. Keep untrusted
+# documents from reaching external hosts through LibreOffice URL references.
+networks:
+  default:
+    internal: true
